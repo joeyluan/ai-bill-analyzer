@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  emailConfig EmailConfig?
+  bills       Bill[]
+  categories  Category[]
+
+  @@map("users")
+}
+
+model EmailConfig {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  emailAccount     String
+  encryptedPassword String
+  imapServer       String   @default("imap.qq.com")
+  imapPort         Int      @default(993)
+  folderName       String   @default("招商银行")
+
+  lastSyncAt       DateTime?
+  syncEnabled      Boolean  @default(true)
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("email_configs")
+}
+
+model Bill {
+  id             String      @id @default(cuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  emailMessageId String      @unique
+  emailSubject   String
+  emailDate      DateTime
+
+  billDate       DateTime
+  billPeriod     String
+  cardNumber     String
+  cardType       String
+
+  totalAmount    Decimal     @db.Decimal(10, 2)
+  paymentDueDate DateTime?
+  minPayment     Decimal?    @db.Decimal(10, 2)
+
+  parseStatus    ParseStatus @default(PENDING)
+  parseError     String?
+
+  items          BillItem[]
+
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([userId, billDate])
+  @@index([billPeriod])
+  @@map("bills")
+}
+
+enum ParseStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model BillItem {
+  id              String    @id @default(cuid())
+  billId          String
+  bill            Bill      @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  transactionDate DateTime
+  description     String
+  amount          Decimal   @db.Decimal(10, 2)
+  transactionType String
+
+  categoryId      String?
+  category        Category? @relation(fields: [categoryId], references: [id])
+
+  merchantName    String?
+  merchantType    String?
+  location        String?
+
+  confidence      Decimal?  @db.Decimal(3, 2)
+
+  createdAt       DateTime  @default(now())
+
+  @@index([billId, transactionDate])
+  @@index([categoryId])
+  @@map("bill_items")
+}
+
+model Category {
+  id       String     @id @default(cuid())
+  userId   String
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name     String
+  icon     String?
+  color    String?
+  keywords String[]
+  priority Int        @default(0)
+
+  items    BillItem[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([userId, name])
+  @@map("categories")
+}
+
+model AnalysisReport {
+  id             String   @id @default(cuid())
+  userId         String
+
+  reportDate     DateTime
+  periodStart    DateTime
+  periodEnd      DateTime
+
+  categorySummary Json
+  trendData       Json
+  suggestions     Json
+
+  createdAt      DateTime @default(now())
+
+  @@index([userId, reportDate])
+  @@map("analysis_reports")
+}
